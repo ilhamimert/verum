@@ -137,7 +137,7 @@ impl P2PNode {
     pub async fn broadcast_transaction(&self, tx: Transaction) {
         let msg = Message::NewTransaction(tx.clone());
         self.broadcast(&msg).await;
-        println!("📤 İşlem yayınlandı: {}...  ", &tx.id[..8]);
+        println!("📤 İşlem yayınlandı: {}...  ", tx.id.get(..8).unwrap_or(&tx.id));
     }
 
     // Yeni bloğu yayınla
@@ -198,20 +198,18 @@ async fn handle_message(
         }
 
         Message::NewTransaction(tx) => {
-            println!("📨 Yeni işlem alındı: {}... ({:.2} VRM)", &tx.id[..8], tx.amount);
+            println!("📨 Yeni işlem alındı: {}... ({:.2} VRM)", tx.id.get(..8).unwrap_or(&tx.id), tx.amount);
             let mut bc = blockchain.lock().unwrap();
-            bc.add_transaction(tx);
+            bc.add_network_transaction(tx);
         }
 
         Message::NewBlock(block) => {
-            println!("📦 Yeni blok alındı: #{} ({}...)", block.header.index, &block.hash[..8]);
+            println!("📦 Yeni blok alındı: #{} ({}...)", block.header.index, block.hash.get(..8).unwrap_or(&block.hash));
             let mut bc = blockchain.lock().unwrap();
-            let last_hash = bc.chain.last().map(|b| b.hash.clone()).unwrap_or_default();
-            if block.header.previous_hash == last_hash {
-                bc.chain.push(block);
+            if bc.accept_block(block) {
                 println!("✅ Blok zincire eklendi");
             } else {
-                println!("⚠️  Blok reddedildi — zincir uyumsuz");
+                println!("⚠️  Blok reddedildi — doğrulanamadı");
             }
         }
 
@@ -224,8 +222,7 @@ async fn handle_message(
         Message::ResponseChain(chain) => {
             println!("⛓️  Zincir alındı — {} blok", chain.len());
             let mut bc = blockchain.lock().unwrap();
-            if chain.len() > bc.chain.len() {
-                bc.chain = chain;
+            if bc.replace_chain(chain) {
                 println!("✅ Zincir güncellendi (daha uzun zincir kabul edildi)");
             }
         }

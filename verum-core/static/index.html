@@ -194,10 +194,12 @@ async function api(path, options) {
   return body.data;
 }
 
-function short(hash, n = 14) { return hash ? hash.slice(0, n) + "…" : ""; }
+// Zincirdeki metinler başka düğümlerden de gelebilir: HTML'e kaçışlanarak yazılır.
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+function short(hash, n = 14) { return hash ? escapeHtml(hash.slice(0, n)) + "…" : ""; }
 function shortAddr(a) {
   if (!a) return "";
-  return a.length > 20 ? a.slice(0, 10) + "…" + a.slice(-6) : a;
+  return escapeHtml(a.length > 20 ? a.slice(0, 10) + "…" + a.slice(-6) : a);
 }
 
 async function createWallet() {

@@ -55,11 +55,29 @@ impl Wallet {
         format!("VRM{}", encoded)
     }
 
+    // Alanlar ayraçla birleştirilir: "ab"+"c" ile "a"+"bc" aynı imzayı vermesin.
+    fn signed_message(tx: &Transaction) -> String {
+        format!(
+            "{}|{}|{}|{}|{}|{}",
+            tx.id, tx.from, tx.to, tx.amount, tx.fee, tx.timestamp
+        )
+    }
+
+    /// İmza, gönderen adresin anahtarıyla mı atılmış?
+    pub fn is_signed_by_sender(tx: &Transaction) -> bool {
+        let Some(public_key) = tx.public_key.as_deref() else {
+            return false;
+        };
+        let owner = hex::decode(public_key)
+            .ok()
+            .and_then(|bytes| VerifyingKey::from_sec1_bytes(&bytes).ok())
+            .map(|key| Self::derive_address(&key));
+        owner.as_deref() == Some(tx.from.as_str())
+            && Self::verify_signature(public_key, tx, &tx.signature)
+    }
+
     pub fn sign_transaction(&self, tx: &Transaction) -> String {
-        let message = format!(
-            "{}{}{}{}",
-            tx.id, tx.from, tx.to, tx.amount
-        );
+        let message = Self::signed_message(tx);
         let signature: Signature = self.signing_key.sign(message.as_bytes());
         hex::encode(signature.to_bytes())
     }
@@ -89,10 +107,7 @@ impl Wallet {
             Err(_) => return false,
         };
 
-        let message = format!(
-            "{}{}{}{}",
-            tx.id, tx.from, tx.to, tx.amount
-        );
+        let message = Self::signed_message(tx);
 
         verifying_key.verify(message.as_bytes(), &signature).is_ok()
     }
@@ -106,6 +121,7 @@ impl Wallet {
         );
         let signature = self.sign_transaction(&tx);
         tx.signature = signature;
+        tx.public_key = Some(self.info.public_key.clone());
         tx
     }
 

@@ -69,6 +69,7 @@ impl Block {
                 "VERUM-GENESIS-TX-0000VERUM_GENESISVERUM_FOUNDATION{}{}",
                 amount, GENESIS_TIMESTAMP
             )),
+            public_key: None,
             zk_proof: None,
         };
 
@@ -89,6 +90,12 @@ impl Block {
             hash,
             ai_signatures: Vec::new(),
         }
+    }
+
+    /// Özet ve merkle kökü içerikle tutuyor mu?
+    pub fn has_valid_hashes(&self) -> bool {
+        self.header.merkle_root == Self::compute_merkle_root(&self.transactions)
+            && self.hash == Self::compute_hash(&self.header)
     }
 
     fn compute_merkle_root(transactions: &[Transaction]) -> String {

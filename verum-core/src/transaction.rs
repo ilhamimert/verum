@@ -22,6 +22,9 @@ pub struct Transaction {
     pub tx_type: TransactionType,
     pub timestamp: i64,
     pub signature: String,
+    /// İmzayı doğrulayan açık anahtar; sistem işlemlerinde (genesis, musluk) yoktur.
+    #[serde(default)]
+    pub public_key: Option<String>,
     pub zk_proof: Option<String>,
 }
 
@@ -42,6 +45,7 @@ impl Transaction {
             tx_type,
             timestamp,
             signature,
+            public_key: None,
             zk_proof: None,
         }
     }
@@ -62,7 +66,9 @@ impl Transaction {
     pub fn is_valid(&self) -> bool {
         !self.from.is_empty()
             && !self.to.is_empty()
+            && self.amount.is_finite()
             && self.amount > 0.0
-            && self.fee >= 0.0
+            && self.fee.is_finite()
+            && self.fee >= self.amount * 0.001
     }
 }

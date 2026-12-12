@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
-use verum_core::blockchain::Blockchain;
+use verum_core::blockchain::{Blockchain, FOUNDATION_ADDRESS};
+use verum_core::transaction::{Transaction, TransactionType};
 use verum_core::wallet::Wallet;
 use verum_core::network::P2PNode;
 use verum_core::zk_shield::{generate_proof, ShieldedPool};
@@ -53,6 +54,21 @@ async fn main() {
 
     // --- ISLEM OLUSTUR VE YAYINLA ---
     println!("\n📤 Node-1 üzerinden işlem yayınlanıyor...\n");
+
+    // Alice'e testnet musluğundan bakiye ver
+    {
+        let mut chain = bc1.lock().unwrap();
+        chain.add_transaction(Transaction::new(
+            FOUNDATION_ADDRESS,
+            &alice.info.address,
+            1000.0,
+            TransactionType::Transfer,
+        ));
+        chain.mine_pending_transactions();
+        let block = chain.chain.last().cloned().expect("blok");
+        drop(chain);
+        node1.broadcast_block(&block).await;
+    }
 
     let tx1 = alice.create_transaction(&bob.info.address, 500.0);
     println!("✍️  Alice → Bob: 500 VRM");

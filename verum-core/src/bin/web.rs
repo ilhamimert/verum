@@ -12,12 +12,11 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use verum_core::blockchain::Blockchain;
+use verum_core::blockchain::{Blockchain, FOUNDATION_ADDRESS};
 use verum_core::transaction::{Transaction, TransactionType};
 use verum_core::wallet::Wallet;
 
 const FAUCET_AMOUNT: f64 = 100.0;
-const FOUNDATION_ADDRESS: &str = "VERUM_FOUNDATION";
 
 #[derive(Clone)]
 struct AppState {
@@ -62,6 +61,13 @@ impl ApiResponse {
 }
 
 type ApiResult = Result<Json<ApiResponse>, (StatusCode, Json<ApiResponse>)>;
+
+/// Adresler arayüzde gösterilir: yalnız harf, rakam ve alt çizgi.
+fn is_address(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 64
+        && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
 
 #[tokio::main]
 async fn main() {
@@ -139,8 +145,8 @@ async fn faucet(
     State(state): State<AppState>,
     Json(req): Json<FaucetRequest>,
 ) -> ApiResult {
-    if req.address.trim().is_empty() {
-        return Err(ApiResponse::err("adres boş olamaz"));
+    if !is_address(&req.address) {
+        return Err(ApiResponse::err("geçersiz adres"));
     }
 
     let mut bc = state.blockchain.lock().unwrap();
@@ -166,6 +172,9 @@ async fn send(
 ) -> ApiResult {
     if req.amount <= 0.0 {
         return Err(ApiResponse::err("miktar 0'dan büyük olmalı"));
+    }
+    if !is_address(&req.to) {
+        return Err(ApiResponse::err("geçersiz alıcı adresi"));
     }
 
     let wallets = state.wallets.lock().unwrap();
